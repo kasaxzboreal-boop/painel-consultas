@@ -1,0 +1,95 @@
+#!/bin/bash
+# =============================================
+#     PAINEL TERMUX - CONSULTAS PÚBLICAS
+#     Totalmente Legal - Dados abertos
+# =============================================
+
+# Cores
+VERMELHO='\033[1;31m'
+VERDE='\033[1;32m'
+AMARELO='\033[1;33m'
+AZUL='\033[1;34m'
+ROXO='\033[1;35m'
+CIANO='\033[1;36m'
+BRANCO='\033[1;37m'
+NC='\033[0m'
+
+clear
+echo -e "\( {CIANO}╔════════════════════════════════════════════╗ \){NC}"
+echo -e "\( {CIANO}║     PAINEL DE CONSULTAS PÚBLICAS       ║ \){NC}"
+echo -e "\( {CIANO}║          Termux + Dados Abertos        ║ \){NC}"
+echo -e "\( {CIANO}╚════════════════════════════════════════════╝ \){NC}"
+echo ""
+
+while true; do
+    echo -e "\( {AZUL}Escolha uma opção: \){NC}"
+    echo -e "\( {VERDE}1) \){NC} Consultar CEP"
+    echo -e "\( {VERDE}2) \){NC} Consultar CNPJ"
+    echo -e "\( {VERDE}3) \){NC} Consultar Clima (Cidade)"
+    echo -e "\( {VERDE}4) \){NC} Cotação Dólar / Euro / Bitcoin"
+    echo -e "\( {VERDE}5) \){NC} Dados IBGE (Cidade)"
+    echo -e "\( {VERDE}6) \){NC} Consultar IP Público"
+    echo -e "\( {VERMELHO}0) \){NC} Sair"
+    echo ""
+    read -p "Digite o número da opção: " opcao
+
+    case $opcao in
+        1)
+            echo -e "\( {AMARELO}Digite o CEP (somente números): \){NC}"
+            read cep
+            echo -e "\( {CIANO}Buscando... \){NC}"
+            curl -s "https://viacep.com.br/ws/$cep/json/" | jq -r '
+            if .erro then "CEP não encontrado!" else 
+            "✅ Encontrado!\nCidade: \(.localidade)\nEstado: \(.uf)\nBairro: \(.bairro)\nRua: \(.logradouro)"
+            end'
+            ;;
+        2)
+            echo -e "\( {AMARELO}Digite o CNPJ (somente números): \){NC}"
+            read cnpj
+            echo -e "\( {CIANO}Consultando Receita Federal... \){NC}"
+            curl -s "https://receitaws.com.br/v1/cnpj/$cnpj" | jq -r '
+            if .status == "ERROR" then "CNPJ inválido ou não encontrado!" else
+            "✅ Empresa: \(.nome)\nFantasia: \(.fantasia)\nSituação: \(.situacao)\nCidade: \(.municipio) - \(.uf)\nAbertura: \(.abertura)"
+            end'
+            ;;
+        3)
+            echo -e "\( {AMARELO}Digite o nome da cidade: \){NC}"
+            read cidade
+            echo -e "\( {CIANO}Buscando clima... \){NC}"
+            curl -s "wttr.in/$cidade?format=%C+%t+%w" | sed 's/+/ /g'
+            ;;
+        4)
+            echo -e "\( {CIANO}=== Cotações em Tempo Real === \){NC}"
+            echo "Dólar.....: $(curl -s https://economia.awesomeapi.com.br/json/last/USD-BRL | jq -r '.USDBRL.ask')"
+            echo "Euro......: $(curl -s https://economia.awesomeapi.com.br/json/last/EUR-BRL | jq -r '.EURBRL.ask')"
+            echo "Bitcoin...: R$ $(curl -s https://api.binance.com/api/v3/ticker/price?symbol=BTCBRL | jq -r '.price' | cut -d. -f1)"
+            ;;
+        5)
+            echo -e "\( {AMARELO}Digite o nome da cidade: \){NC}"
+            read cidade
+            echo -e "\( {CIANO}Buscando dados IBGE... \){NC}"
+            curl -s "https://servicodados.ibge.gov.br/api/v1/localidades/municipios" | jq -r --arg cid "$cidade" '
+            .[] | select(.nome | ascii_downcase | contains($cid | ascii_downcase)) | 
+            "Cidade: \(.nome)\nEstado: \(.microrregiao.mesorregiao.UF.nome)\nPopulação aproximada: carregando..."
+            '
+            ;;
+        6)
+            echo -e "\( {CIANO}Seu IP Público: \){NC}"
+            curl -s ifconfig.me
+            echo ""
+            echo -e "\( {CIANO}Informações completas: \){NC}"
+            curl -s ipinfo.io | jq -r '"País: \(.country)\nCidade: \(.city)\nRegião: \(.region)\nProvedor: \(.org)"'
+            ;;
+        0)
+            echo -e "\( {VERDE}Saindo... Até mais! 👋 \){NC}"
+            exit 0
+            ;;
+        *)
+            echo -e "\( {VERMELHO}Opção inválida! \){NC}"
+            ;;
+    esac
+
+    echo ""
+    read -p "Pressione ENTER para voltar ao menu..."
+    clear
+done
